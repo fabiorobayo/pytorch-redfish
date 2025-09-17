@@ -1,0 +1,68 @@
+[project]
+name = "pytorch-redfish"
+version = "0.0.1"
+description = "PyTorch implementation of the RedFish algorithm for training neural nets"
+readme = "README.md"
+authors = [
+  {name = "Fabio Robayo", email = "frobayo@alum.mit.edu"}
+]
+maintainers = [
+  {name = "Fabio Robayo", email = "frobayo@alum.mit.edu"}
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: Python"
+]
+license = "GPL-3.0-only"
+license-files = ["COPYING"]
+dependencies = [
+    "typer",
+    "torch>=2.2.0",
+]
+requires-python = ">= 3.10"
+
+[project.optional-dependencies]
+test = [
+    "coverage",  # testing
+    "pytest",  # testing
+    "ruff",  # linting
+    "ty", # checking types
+    "ipdb", # debugging
+]
+dev = [
+    "black",  # formatting
+    "isort",  # sorting imports
+    "pre-commit",  # git hooks
+    "uv",  # versioning
+    "timm",  # image models
+    "torchvision",  # image models
+]
+
+[project.urls]
+bugs = "https://github.com/fabiorobayo/pytorch_redfish/issues"
+changelog = "https://github.com/fabiorobayo/pytorch_redfish/blob/master/changelog.md"
+homepage = "https://github.com/fabiorobayo/pytorch_redfish"
+
+[project.scripts]
+pytorch_redfish = "pytorch_redfish.cli:app"
+
+[tool.ty]
+# All rules are enabled as "error" by default; no need to specify unless overriding.
+# Example override: relax a rule for the entire project (uncomment if needed).
+# rules.TY015 = "warn"  # For invalid-argument-type, warn instead of error.
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # Pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+]
+
+[tool.uv]
+package = true
