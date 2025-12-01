@@ -5,8 +5,6 @@ __email__ = 'frobayo@alum.mit.edu'
 
 
 from .pytorch_redfish import RedFish
-from . import cli
-from . import utils
-from . import debug_utils
+from .utils import prepare_precondition_step
 
-__all__ = ["cli", "utils", "debug_utils", "RedFish"]
+__all__ = ["RedFish", "prepare_precondition_step"]
