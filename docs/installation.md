@@ -2,7 +2,7 @@
 
 ## Stable release
 
-To install PyTorch RedFish, run this command in your terminal:
+To install PyTorch RedFish using `uv`, run this command in your terminal:
 
 ```sh
 uv add pytorch-redfish

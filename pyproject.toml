@@ -1,6 +1,6 @@
 [project]
 name = "pytorch-redfish"
-version = "0.0.3"
+version = "0.0.4"
 description = "PyTorch implementation of the RedFish algorithm for training neural nets"
 readme = "README.md"
 authors = [
@@ -47,8 +47,8 @@ bugs = "https://github.com/fabiorobayo/pytorch-redfish/issues"
 changelog = "https://github.com/fabiorobayo/pytorch-redfish/blob/master/changelog.md"
 homepage = "https://github.com/fabiorobayo/pytorch-redfish"
 
-[project.scripts]
-pytorch_redfish = "pytorch_redfish.cli:app"
+#[project.scripts]
+#pytorch_redfish = "pytorch_redfish.cli:app"
 
 [tool.ty]
 # All rules are enabled as "error" by default; no need to specify unless overriding.

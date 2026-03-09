@@ -2,15 +2,15 @@
 
 ## Contents
 
-- [Readme](readme.md)
+- [Readme](../README.md)
 - [Installation](installation.md)
 - [Usage](usage.md)
-- [Modules](modules.md)
-- [Contributing](contributing.md)
-- [History](history.md)
+- [Contributing](../CONTRIBUTING.md)
+- [History](../HISTORY.md)
 
-## Indices and tables
-
-- [Index](genindex)
-- [Module Index](modindex)
-- [Search](search)
+[//]: # (- [Modules]&#40;modules.md&#41;)
+[//]: # (## Indices and tables)
+[//]: # ()
+[//]: # (- [Index]&#40;genindex&#41;)
+[//]: # (- [Module Index]&#40;modindex&#41;)
+[//]: # (- [Search]&#40;search&#41;)

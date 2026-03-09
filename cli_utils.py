@@ -13,7 +13,7 @@ def load_debug_model():
         patch_size=14,
         num_classes=10,
         embed_dim=96,
-        depth=16,
+        depth=8,
         num_heads=4,
         mlp_ratio=4.0,
     )
@@ -25,7 +25,7 @@ def load_debug_model():
     return model, loss_fn
 
 
-def load_data():
+def load_data(batch_size: int = 256):
     base_transforms = transforms.Compose([
         transforms.ToTensor(),
         transforms.Normalize((0.1307,), (0.3081,)),
@@ -34,7 +34,7 @@ def load_data():
 
     train_loader = DataLoader(
         mnist_full,
-        batch_size=256,
+        batch_size=batch_size,
         shuffle=True,
         num_workers=8,
         pin_memory=True,

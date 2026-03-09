@@ -2,16 +2,12 @@
 import logging
 import torch
 from torch.optim import Optimizer
+from pathlib import Path
 
 from .utils import preconditioned_cg, MCLoss, zero_grad
 
 
 class RedFish(Optimizer):
-    supported_layers = [
-        "Linear",
-        "Conv2d",
-    ]
-
     def __init__(
         self,
         model,
@@ -26,7 +22,6 @@ class RedFish(Optimizer):
         cg_steps: int = 1,
         num_mc_samples: int = 1,
         mc_var: float = 0.01,
-        batch_decay: float = 1.0,
         layer_groups_index: list[int] | str = None,
         override_grad: bool = False,
         adjust_by_damping: bool = True,
@@ -40,8 +35,8 @@ class RedFish(Optimizer):
 
         if method not in ["exact", "cg"]:
             raise ValueError("Method must be 'exact' or 'cg'.")
-        # if damping <= 0:
-        #     raise ValueError("Damping must be positive.")
+        if damping <= 0:
+            raise ValueError("Damping must be positive.")
         if update_freq < 1:
             raise ValueError("Update frequency must be at least 1.")
         if accumulate_grad_batches < 1:
@@ -74,7 +69,6 @@ class RedFish(Optimizer):
         self._pred_loss_accum = None
         self._adaptive_damping = damping_update_factor != 1.0
         self._cg_steps = cg_steps
-        self._batch_decay = batch_decay
         self._batch_count = 0
         self._batch_factor = 1 / self.accumulate_grad_batches
         self._num_params = 0
@@ -109,15 +103,19 @@ class RedFish(Optimizer):
         self._delta_mc = dict.fromkeys(self._group_keys)
         self._Q = dict.fromkeys(self._group_keys)
         self._R_hat = dict.fromkeys(self._group_keys)
+        # This can be used to store intermediate values for debugging or adaptive damping revision.
         self.debug = debug
-        # if self.debug:
-        #     self._debug_file = rename_file_with_counter(
-        #         Path().cwd() / (debug_path + "/rf_debug.pt")
-        #     )
-        #     self._layer_debug_count = 0
+        if self.debug:
+            self._debug_file = Path().cwd() / (debug_path + "/rf_debug.pt")
+            self._layer_debug_count = 0
 
         # Register the model parameters
         super(RedFish, self).__init__(self.params, {})
+
+    supported_layers = [
+        "Linear",
+        "Conv2d",
+    ]
 
     def step(self, closure=None):
         if self.should_update_grads:
@@ -137,6 +135,11 @@ class RedFish(Optimizer):
         self.set_train_stage("gradient_pass")
 
     def _register_hooks(self, mod):
+        """Registers forward and backward hooks for supported layers to save per-sample inputs and gradients.
+        More info about the hooks can be found in the links below
+        https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html#torch.nn.Module.register_forward_pre_hook
+        https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html#torch.nn.Module.register_full_backward_hook.
+        """
         mod_class = mod.__class__.__name__
 
         if mod_class in self.supported_layers:
@@ -178,12 +181,18 @@ class RedFish(Optimizer):
         model.apply(self._register_hooks)
 
     def disable_hooks(self):
+        """Disables hooks for the model."""
         for handle in self._fwd_handles + self._bwd_handles:
             handle.remove()
         self._fwd_handles.clear()
         self._bwd_handles.clear()
 
     def set_train_stage(self, stage_key):
+        """Sets the current training stage for the preconditioner.
+        This method is the preferred way to switch between the "fisher_pass" and "gradient_pass".
+        The "fisher_pass" stage is used to compute the reduced Fisher information matrix (RFIM) estimate and related quantities,
+        while the "gradient_pass" stage is used to compute the actual gradients for the model parameters.
+        """
         self._train_stage = stage_key
 
     def _save_input(self, mod, x):
@@ -209,6 +218,7 @@ class RedFish(Optimizer):
                 k = A.shape[1]
                 l = A.shape[2]
                 c_o = mod.out_channels
+                # This flag determines if we can use a more efficient method to compute the RFIM for convolutional layers.
                 self.state[mod]["reducible"] = (l**2) * (k + c_o) < k * c_o
                 self.state[mod]["A"] = A
             else:
@@ -219,31 +229,25 @@ class RedFish(Optimizer):
                 self._ones = torch.ones(size=(self._batch_size, 1), device=A.device)
                 self._ones_mat = None
 
-                if self._batch_decay == 1.0 or self._iteration_counter == 0:
-                    self._Q = {
-                        gk: torch.zeros(
-                            (self._batch_size, self._batch_size), device=A.device
-                        )
-                        for gk in self._group_keys
-                    }
-                else:
-                    for k in self._Q:
-                        self._Q[k] *= 1 - self._batch_decay
+                # Initialize the intermediate matrices Q and R_hat defined in section 3.1.2 of the dissertation
+                # for the current batch size and group keys.
+                # We also ensure they are on the correct device and have the correct dimensions.
+                self._Q = {
+                    gk: torch.zeros(
+                        (self._batch_size, self._batch_size), device=A.device
+                    )
+                    for gk in self._group_keys
+                }
 
-                if self._batch_decay == 1.0 or self._iteration_counter == 0:
-                    self._R_hat = {
-                        gk: torch.zeros(
-                            (self._batch_size, self._batch_size), device=A.device
-                        )
-                        for gk in self._group_keys
-                    }
-                else:
-                    for k in self._R_hat:
-                        self._R_hat[k] *= 1 - self._batch_decay
-                # self._delta_mc = dict.fromkeys(self._group_keys)
+                self._R_hat = {
+                    gk: torch.zeros(
+                        (self._batch_size, self._batch_size), device=A.device
+                    )
+                    for gk in self._group_keys
+                }
 
     def _save_grad_output(self, mod, grad_input, grad_output):
-        """Saves grad on output of layer to compute covariance."""
+        """Saves per-sample gradients of output of layer (with respect to parameters)."""
         if mod.training and self.should_update_grads:
             mod_name = mod.__class__.__name__
             save_key_suffix = "_hat" if self._train_stage == "fisher_pass" else ""
@@ -275,7 +279,11 @@ class RedFish(Optimizer):
 
     @torch.no_grad()
     def _build_fisher_gram(self):
+        """Builds the Fisher Gram matrix (or its Monte Carlo estimate) for the current batch and layer groups."""
         for g_i, group in enumerate(self.param_groups):
+            # For each layer group, we efficiently update the R_hat and Q matrices
+            # using the per-sample activations and gradients saved by the hooks.
+
             layer_type = group["layer_type"]
             mod = group["mod"]
             state = self.state[mod]
@@ -333,17 +341,12 @@ class RedFish(Optimizer):
                     self._Q[group_key] += DW_S_hat @ DW_S.T
 
         for gk in self._group_keys:
-            if self._batch_decay == 1 or self._iteration_counter == 0:
-                self._R_hat[gk] /= self._batch_size
-                self._Q[gk] /= self._batch_size
-            else:
-                self._R_hat[gk].add_(
-                    self._fisher_gram[gk],
-                    alpha=self._batch_decay / self._batch_size,
-                )
+            self._R_hat[gk] /= self._batch_size
+            self._Q[gk] /= self._batch_size
 
             diag = torch.diagonal(self._R_hat[gk])
             if self._eig_damp:
+                # Scale the damping by the trace of R_hat to make it more robust to scale changes in the RFIM.
                 self.damping = self._damping_factor * diag.sum().item()
 
             diag += self.damping
@@ -491,6 +494,9 @@ class RedFish(Optimizer):
                         weight.grad /= self.damping
 
     def update_damping(self, loss_red: float = None, lr: float = None):
+        """Updates the damping parameter based on the reduction ratio.
+        Not used by default, or in most experiments since it's been found to be ineffective in large nets.
+        """
         if self._adaptive_damping:
             self._predicted_loss *= lr**2
             self._predicted_loss += (
