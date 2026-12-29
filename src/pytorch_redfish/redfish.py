@@ -17,6 +17,7 @@ class RedFish(Optimizer):
         accumulate_grad_batches: int = 1,
         damping_update_factor: float = 1.0,
         damping_update_freq: int = 1,
+        adaptive_damping: bool = False,
         eig_damp: bool = False,
         method: str = "exact",
         cg_steps: int = 1,
@@ -67,7 +68,7 @@ class RedFish(Optimizer):
         self._damp_freq = damping_update_freq
         self._predicted_loss = 0
         self._pred_loss_accum = None
-        self._adaptive_damping = damping_update_factor != 1.0
+        self._adaptive_damping = adaptive_damping
         self._cg_steps = cg_steps
         self._batch_count = 0
         self._batch_factor = 1 / self.accumulate_grad_batches

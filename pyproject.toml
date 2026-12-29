@@ -1,6 +1,6 @@
 [project]
 name = "pytorch-redfish"
-version = "0.0.4"
+dynamic = ["version"]
 description = "PyTorch implementation of the RedFish algorithm for training neural nets"
 readme = "README.md"
 authors = [
@@ -21,8 +21,12 @@ dependencies = [
 requires-python = ">= 3.10"
 
 [build-system]
-requires = ["uv_build>=0.8.17,<0.9.0"]
-build-backend = "uv_build"
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+#[build-system]
+#requires = ["uv_build>=0.8.17,<0.9.0"]
+#build-backend = "uv_build"
 
 [project.optional-dependencies]
 test = [
@@ -67,6 +71,12 @@ select = [
     "B",   # flake8-bugbear
     "UP",  # pyupgrade
 ]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pytorch_redfish"]
+
+[tool.hatch.version]
+path = "src/pytorch_redfish/__init__.py"
 
 [tool.uv]
 package = true

@@ -13,3 +13,8 @@
 * Quick refactor and cleanup of repo. Added some documentation to the main optimizer class.
 * First release on PyPI.
 
+## 0.0.5 (2025-06-06)
+
+* Added support for custom loss functions in the RedFish optimizer. Now you can pass a callable as the loss function, and it will be used to compute the loss during optimization.
+* Set up versioning with Hatch, so that the version number is automatically updated based on Git tags. The version number is now stored in `src/pytorch_redfish/__init__.py`, and the `pyproject.toml` file has been updated to use Hatch for versioning.
+* Separated 'adaptive_damping' from 'damping_update_factor'

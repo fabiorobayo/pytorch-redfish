@@ -11,10 +11,12 @@ def zero_grad(grad):
 
 
 class MCLoss(nn.Module):
-    def __init__(self, base_loss: nn.Module, var: float = 1.0):
+    def __init__(self, base_loss: nn.Module, var: float = 1.0, custom_loss: bool = False, **call_kwargs):
         super(MCLoss, self).__init__()
         self.base_loss = base_loss
         self.scale = math.sqrt(var)
+        self.call_kwargs = call_kwargs
+        self.custom_loss = custom_loss
 
     def forward(self, logits):
         if isinstance(self.base_loss, nn.MSELoss):
@@ -33,17 +35,22 @@ class MCLoss(nn.Module):
                 log_probs.view(-1, log_probs.size(-1)),
                 targets.view(-1),
                 reduction=self.base_loss.reduction,
+                **self.call_kwargs,
             )
+        elif self.custom_loss:
+            return self.base_loss(logits, **self.call_kwargs)
         else:
-            raise ValueError("Unsupported loss type")
+            raise ValueError(f"Unsupported loss type {type(self.base_loss)}")
 
     @classmethod
     def quick_call(cls, base_loss: nn.Module, outputs: torch.Tensor, var: float = 1.0):
         with torch.no_grad():
             if isinstance(base_loss, nn.MSELoss):
                 targets = torch.normal(mean=outputs, std=math.sqrt(var))
-            else:
+            elif isinstance(base_loss, nn.CrossEntropyLoss):
                 targets = torch.multinomial(F.softmax(outputs, dim=-1), num_samples=1).squeeze()
+            else:
+                raise ValueError(f"Unsupported loss type {type(base_loss)}")
 
         return base_loss(outputs, targets)
 

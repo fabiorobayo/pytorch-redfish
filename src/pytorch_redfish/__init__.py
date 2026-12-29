@@ -2,6 +2,7 @@
 
 __author__ = """Fabio Robayo"""
 __email__ = 'frobayo@alum.mit.edu'
+__version__ = "0.0.5"
 
 
 from .redfish import RedFish
